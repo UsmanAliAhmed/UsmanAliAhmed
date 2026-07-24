@@ -123,14 +123,14 @@ class AndroidVoiceApp:
         # IP Label & Entry
         ip_lbl = tk.Label(conn_pad, text="IP Address:", bg=self.colors["card"], fg=self.colors["text"])
         ip_lbl.grid(row=1, column=0, sticky=tk.W, pady=5)
-        self.ip_var = tk.StringVar(value="192.168.1.100") # Sample placeholder
+        self.ip_var = tk.StringVar(value="192.168.10.6") # Pre-configured for user's Infinix Hot 40i
         self.ip_entry = tk.Entry(conn_pad, textvariable=self.ip_var, width=15, bg=self.colors["bg"], fg=self.colors["text"], insertbackground=self.colors["text"], relief=tk.FLAT)
         self.ip_entry.grid(row=1, column=1, sticky=tk.W, padx=5, pady=5)
 
         # Port Label & Entry
         port_lbl = tk.Label(conn_pad, text="Port:", bg=self.colors["card"], fg=self.colors["text"])
         port_lbl.grid(row=1, column=2, sticky=tk.W, pady=5, padx=(10, 0))
-        self.port_var = tk.StringVar(value="5555")
+        self.port_var = tk.StringVar(value="42793") # Pre-configured for user's Infinix Hot 40i
         self.port_entry = tk.Entry(conn_pad, textvariable=self.port_var, width=8, bg=self.colors["bg"], fg=self.colors["text"], insertbackground=self.colors["text"], relief=tk.FLAT)
         self.port_entry.grid(row=1, column=3, sticky=tk.W, padx=5, pady=5)
 
