@@ -1,17 +1,19 @@
-# 🎙️ Infinix Hot 40i Voice Controller (No-Code App)
+# 🎙️ MZT Luxury Infinix Hot 40i Voice Controller (No-Code App)
 
 Welcome! As a professional application builder, I have designed and built a fully automated, hands-free voice control application tailored specifically to your **Infinix Hot 40i** smartphone running Android 13/XOS 13.
 
-Because you mentioned you **do not know the ABCs of coding and don't want to write a single line of code**, this application comes with **1-click startup double-clickable scripts** (`run.bat` for Windows, `run.sh` for Mac/Linux) which will automatically handle everything (installing packages, setting up ADB, running the app) with a single click.
+The interface is custom-tailored with a premium **MZT brand logo** and a gorgeous **black & gold luxury theme**!
+
+Because you mentioned you **do not know the ABCs of coding and don't want to write a single line of code**, this application comes with **1-click startup double-clickable scripts** (`run.bat` for Windows, `run.sh` for Mac/Linux) which will automatically handle everything (installing packages, configuring venv, and running the app) with a single click.
 
 ---
 
 ## 🌟 Application Features
 - **Hands-Free Wireless Connection**: Connects to your phone over Wi-Fi using Android's native Wireless Debugging (no USB cables needed!).
+- **MZT Luxury Brand Integration**: Pre-styled with a customized obsidian-black background, gold highlights, and the brand insignia logo.
 - **Dynamic Element Selector**: Dumps the phone screen instantly, identifies layout structures, and lets you speak actions to tap any button or text on the screen (e.g., saying *"click Search"* will automatically find the search bar and press it).
 - **Custom Conversational NLP Engine**: Recognizes commands seamlessly, ignoring filler words like *"please"*, *"hey assistant"*, or *"can you"*.
-- **Modern Dark-Themed GUI**: A beautiful, user-friendly control room interface showing logs, microphone status, active voice feedback, and connection fields.
-- **Auto-Configurator**: Auto-downloads and installs its own python packages, isolated safely in a virtual environment, so nothing conflicts with your PC.
+- **Auto-Configurator**: Auto-installs its own python packages, isolated safely in a virtual environment, so nothing conflicts with your PC.
 
 ---
 
@@ -40,9 +42,12 @@ On your **Infinix Hot 40i** (Android 13 / XOS 13):
 
 ---
 
-## 📦 Step 2: Auto ADB Download
+## 📦 Step 2: Ensure ADB is Installed on your PC
 
-To make this completely zero-coding and super easy for you, the application will automatically attempt to detect if `adb` is present. If it is not found on your system, the application setup runner will auto-download the official Google Android Command Line ADB tools and set it up automatically so you don't have to download anything manually!
+To communicate with your phone wirelessly, the app uses a standard tool called **ADB (Android Debug Bridge)**.
+- If you don't have ADB installed yet, simply download the lightweight [Android Platform Tools for Windows](https://dl.google.com/android/repository/platform-tools-latest-windows.zip) or [Platform Tools for Mac](https://dl.google.com/android/repository/platform-tools-latest-darwin.zip).
+- Extract the downloaded folder on your computer.
+- Add the extracted folder path to your system's Environment Variables (PATH), or place the `adb.exe` file inside your voice controller folder, and you are ready!
 
 ---
 
@@ -51,7 +56,7 @@ To make this completely zero-coding and super easy for you, the application will
 ### On Windows PC:
 1. Double-click the file named **`run.bat`**.
 2. A console window will pop up and automatically set up the python packages.
-3. The beautiful desktop Voice Controller interface will open.
+3. The beautiful luxury desktop Voice Controller interface will open.
 
 ### On Mac / Linux:
 1. Open your terminal.
@@ -91,5 +96,6 @@ To make this completely zero-coding and super easy for you, the application will
 If you wish to know what libraries we used to construct this under the hood:
 - `speech_recognition` (Speech-to-Text translation engine)
 - `PyAudio` (Interface to your PC microphone stream)
+- `Pillow` (Renders the luxury brand logo dynamically)
 - `Tkinter` (Modern Native Desktop Graphical Interface)
-- `ADB (Android Debug Bridge)` (Natively pre-installed or automatically downloaded)
+- `ADB (Android Debug Bridge)` (Natively pre-installed or downloaded on PC)

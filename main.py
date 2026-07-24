@@ -11,26 +11,32 @@ try:
 except ImportError:
     sr = None
 
+# Attempt import of Pillow to show luxury brand logo
+try:
+    from PIL import Image, ImageTk
+except ImportError:
+    Image, ImageTk = None, None
+
 from adb_controller import ADBController
 from voice_processor import VoiceProcessor
 
 class AndroidVoiceApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Infinix Hot 40i Voice Controller Pro")
-        self.root.geometry("640x720")
+        self.root.title("MZT Luxury Infinix Hot 40i Voice Controller")
+        self.root.geometry("680x820")
         self.root.resizable(False, False)
 
-        # Modern color palette
+        # Premium Luxury Theme Colors based on user logo
         self.colors = {
-            "bg": "#1e1e2e",
-            "card": "#252538",
-            "accent": "#ff79c6",
-            "text": "#f8f8f2",
-            "muted": "#6272a4",
-            "success": "#50fa7b",
-            "warning": "#f1fa8c",
-            "danger": "#ff5555"
+            "bg": "#0a0a0c",       # True Deep Black
+            "card": "#141418",     # Premium Dark Grey / Obsidian
+            "accent": "#d4af37",   # Royal Gold
+            "text": "#f3e5ab",     # Soft Creamy Gold Text
+            "muted": "#8a7e58",     # Muted Vintage Gold / Bronze
+            "success": "#50fa7b",   # Green
+            "warning": "#f1fa8c",   # Yellow
+            "danger": "#ff5555"     # Red
         }
 
         self.root.configure(bg=self.colors["bg"])
@@ -74,14 +80,34 @@ class AndroidVoiceApp:
             self.log(warning_msg, "warning")
 
     def setup_ui(self):
-        # Header/Title
+        # Header / Logo Frame
         header_frame = ttk.Frame(self.root)
-        header_frame.pack(fill=tk.X, padx=20, pady=15)
+        header_frame.pack(fill=tk.X, padx=20, pady=10)
 
-        title_label = tk.Label(header_frame, text="Infinix Hot 40i Voice Controller", font=("Helvetica", 16, "bold"), bg=self.colors["bg"], fg=self.colors["accent"])
-        title_label.pack(anchor=tk.W)
+        # Display brand logo if possible
+        logo_loaded = False
+        if Image and ImageTk:
+            try:
+                logo_path = "logo.jpg"
+                if os.path.exists(logo_path):
+                    img = Image.open(logo_path)
+                    img = img.resize((120, 120), Image.Resampling.LANCZOS)
+                    self.logo_img = ImageTk.PhotoImage(img)
 
-        subtitle_label = tk.Label(header_frame, text="Wireless Debugging Hands-Free Assistant", font=("Helvetica", 9), bg=self.colors["bg"], fg=self.colors["muted"])
+                    self.logo_label = tk.Label(header_frame, image=self.logo_img, bg=self.colors["bg"])
+                    self.logo_label.pack(side=tk.LEFT, padx=(0, 15))
+                    logo_loaded = True
+            except Exception as e:
+                print(f"Error loading logo image: {e}")
+
+        # Text details next to logo or centered
+        text_frame = ttk.Frame(header_frame)
+        text_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+        title_label = tk.Label(text_frame, text="MZT VOICE CONTROLLER", font=("Helvetica", 18, "bold"), bg=self.colors["bg"], fg=self.colors["accent"])
+        title_label.pack(anchor=tk.W, pady=(15, 0) if logo_loaded else 5)
+
+        subtitle_label = tk.Label(text_frame, text="Royal Infinix Hot 40i Assistant • Hands-Free Edition", font=("Helvetica", 10, "italic"), bg=self.colors["bg"], fg=self.colors["muted"])
         subtitle_label.pack(anchor=tk.W)
 
         # ----------------- CONNECTION FRAME -----------------
@@ -91,7 +117,7 @@ class AndroidVoiceApp:
         conn_pad = ttk.Frame(conn_card, style="Card.TFrame")
         conn_pad.pack(padx=15, pady=12, fill=tk.X)
 
-        conn_title = tk.Label(conn_pad, text="Wireless Debugging Connection Settings", font=("Helvetica", 11, "bold"), bg=self.colors["card"], fg=self.colors["text"])
+        conn_title = tk.Label(conn_pad, text="Wireless Debugging Settings", font=("Helvetica", 11, "bold"), bg=self.colors["card"], fg=self.colors["accent"])
         conn_title.grid(row=0, column=0, columnspan=4, sticky=tk.W, pady=(0, 10))
 
         # IP Label & Entry
@@ -123,11 +149,11 @@ class AndroidVoiceApp:
         voice_pad = ttk.Frame(voice_card, style="Card.TFrame")
         voice_pad.pack(padx=15, pady=15, fill=tk.X)
 
-        voice_title = tk.Label(voice_pad, text="Voice Control Panel", font=("Helvetica", 12, "bold"), bg=self.colors["card"], fg=self.colors["accent"])
+        voice_title = tk.Label(voice_pad, text="Voice Control Center", font=("Helvetica", 12, "bold"), bg=self.colors["card"], fg=self.colors["accent"])
         voice_title.pack(anchor=tk.W, pady=(0, 10))
 
         # Big Microphone Button
-        self.mic_btn = tk.Button(voice_pad, text="🎤 Start Listening", font=("Helvetica", 12, "bold"), bg="#44475a", fg=self.colors["text"], height=2, relief=tk.FLAT, activebackground="#50fa7b", activeforeground=self.colors["bg"], command=self.toggle_microphone_listening)
+        self.mic_btn = tk.Button(voice_pad, text="🎤 Start Listening", font=("Helvetica", 12, "bold"), bg="#1a1a24", fg=self.colors["text"], height=2, relief=tk.FLAT, activebackground=self.colors["accent"], activeforeground=self.colors["bg"], command=self.toggle_microphone_listening)
         self.mic_btn.pack(fill=tk.X, pady=5)
 
         # Manual Command Input
@@ -152,7 +178,7 @@ class AndroidVoiceApp:
         log_frame = ttk.Frame(self.root)
         log_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 10))
 
-        self.log_area = scrolledtext.ScrolledText(log_frame, bg=self.colors["card"], fg=self.colors["text"], wrap=tk.WORD, font=("Consolas", 9), relief=tk.FLAT, insertbackground=self.colors["text"])
+        self.log_area = scrolledtext.ScrolledText(log_frame, bg=self.colors["card"], fg=self.colors["text"], wrap=tk.WORD, font=("Consolas", 10), relief=tk.FLAT, insertbackground=self.colors["text"])
         self.log_area.pack(fill=tk.BOTH, expand=True)
 
         # Help Guide / Commands Cheatsheet label
@@ -231,7 +257,7 @@ class AndroidVoiceApp:
 
         if self.is_listening:
             self.is_listening = False
-            self.mic_btn.config(text="🎤 Start Listening", bg="#44475a")
+            self.mic_btn.config(text="🎤 Start Listening", bg="#1a1a24")
             self.log("Voice listening stopped.", "info")
         else:
             self.is_listening = True
@@ -274,7 +300,7 @@ class AndroidVoiceApp:
         except Exception as ex:
             self.log(f"Could not open microphone: {ex}. Please check your default mic is enabled.", "error")
             self.is_listening = False
-            self.root.after(0, lambda: self.mic_btn.config(text="🎤 Start Listening", bg="#44475a"))
+            self.root.after(0, lambda: self.mic_btn.config(text="🎤 Start Listening", bg="#1a1a24"))
 
     def execute_command_flow(self, phrase):
         """Runs command match and triggers execution in background thread"""
