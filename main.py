@@ -1,0 +1,296 @@
+import tkinter as tk
+from tkinter import ttk, messagebox, scrolledtext
+import threading
+import sys
+import os
+import time
+
+# Attempt import of SpeechRecognition, otherwise offer fallback/instructions
+try:
+    import speech_recognition as sr
+except ImportError:
+    sr = None
+
+from adb_controller import ADBController
+from voice_processor import VoiceProcessor
+
+class AndroidVoiceApp:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Infinix Hot 40i Voice Controller Pro")
+        self.root.geometry("640x720")
+        self.root.resizable(False, False)
+
+        # Modern color palette
+        self.colors = {
+            "bg": "#1e1e2e",
+            "card": "#252538",
+            "accent": "#ff79c6",
+            "text": "#f8f8f2",
+            "muted": "#6272a4",
+            "success": "#50fa7b",
+            "warning": "#f1fa8c",
+            "danger": "#ff5555"
+        }
+
+        self.root.configure(bg=self.colors["bg"])
+
+        # Configure custom Tkinter styles
+        self.style = ttk.Style()
+        self.style.theme_use('clam')
+        self.style.configure(".", background=self.colors["bg"], foreground=self.colors["text"])
+        self.style.configure("TLabel", background=self.colors["bg"], foreground=self.colors["text"])
+        self.style.configure("TFrame", background=self.colors["bg"])
+        self.style.configure("Card.TFrame", background=self.colors["card"])
+        self.style.configure("Primary.TButton", background=self.colors["accent"], foreground=self.colors["bg"], borderwidth=0, font=("Helvetica", 10, "bold"))
+        self.style.configure("Secondary.TButton", background=self.colors["card"], foreground=self.colors["text"], borderwidth=0, font=("Helvetica", 10))
+
+        # State variables
+        self.adb = ADBController()
+        self.processor = VoiceProcessor(self.adb)
+        self.is_listening = False
+        self.recognizer = sr.Recognizer() if sr else None
+        self.microphone = None
+
+        self.setup_ui()
+        self.check_system_dependencies()
+        self.start_connection_monitoring()
+
+    def check_system_dependencies(self):
+        """Checks if speech recognition or other packages are missing and warns nicely"""
+        missing = []
+        if not sr:
+            missing.append("SpeechRecognition")
+        try:
+            import pyaudio
+        except ImportError:
+            missing.append("PyAudio")
+
+        if missing:
+            warning_msg = f"Notice: Missing system libraries: {', '.join(missing)}.\n\n" \
+                          "The voice recognition button may fail. To resolve this, run:\n" \
+                          "pip install -r requirements.txt\n\n" \
+                          "In the meantime, you can use the Manual Command Input box to test commands!"
+            self.log(warning_msg, "warning")
+
+    def setup_ui(self):
+        # Header/Title
+        header_frame = ttk.Frame(self.root)
+        header_frame.pack(fill=tk.X, padx=20, pady=15)
+
+        title_label = tk.Label(header_frame, text="Infinix Hot 40i Voice Controller", font=("Helvetica", 16, "bold"), bg=self.colors["bg"], fg=self.colors["accent"])
+        title_label.pack(anchor=tk.W)
+
+        subtitle_label = tk.Label(header_frame, text="Wireless Debugging Hands-Free Assistant", font=("Helvetica", 9), bg=self.colors["bg"], fg=self.colors["muted"])
+        subtitle_label.pack(anchor=tk.W)
+
+        # ----------------- CONNECTION FRAME -----------------
+        conn_card = ttk.Frame(self.root, style="Card.TFrame")
+        conn_card.pack(fill=tk.X, padx=20, pady=10)
+
+        conn_pad = ttk.Frame(conn_card, style="Card.TFrame")
+        conn_pad.pack(padx=15, pady=12, fill=tk.X)
+
+        conn_title = tk.Label(conn_pad, text="Wireless Debugging Connection Settings", font=("Helvetica", 11, "bold"), bg=self.colors["card"], fg=self.colors["text"])
+        conn_title.grid(row=0, column=0, columnspan=4, sticky=tk.W, pady=(0, 10))
+
+        # IP Label & Entry
+        ip_lbl = tk.Label(conn_pad, text="IP Address:", bg=self.colors["card"], fg=self.colors["text"])
+        ip_lbl.grid(row=1, column=0, sticky=tk.W, pady=5)
+        self.ip_var = tk.StringVar(value="192.168.1.100") # Sample placeholder
+        self.ip_entry = tk.Entry(conn_pad, textvariable=self.ip_var, width=15, bg=self.colors["bg"], fg=self.colors["text"], insertbackground=self.colors["text"], relief=tk.FLAT)
+        self.ip_entry.grid(row=1, column=1, sticky=tk.W, padx=5, pady=5)
+
+        # Port Label & Entry
+        port_lbl = tk.Label(conn_pad, text="Port:", bg=self.colors["card"], fg=self.colors["text"])
+        port_lbl.grid(row=1, column=2, sticky=tk.W, pady=5, padx=(10, 0))
+        self.port_var = tk.StringVar(value="5555")
+        self.port_entry = tk.Entry(conn_pad, textvariable=self.port_var, width=8, bg=self.colors["bg"], fg=self.colors["text"], insertbackground=self.colors["text"], relief=tk.FLAT)
+        self.port_entry.grid(row=1, column=3, sticky=tk.W, padx=5, pady=5)
+
+        # Buttons
+        self.btn_connect = tk.Button(conn_pad, text="Connect Phone", command=self.connect_phone, bg=self.colors["accent"], fg=self.colors["bg"], font=("Helvetica", 9, "bold"), relief=tk.FLAT, activebackground=self.colors["accent"])
+        self.btn_connect.grid(row=2, column=0, columnspan=2, pady=(10, 0), sticky=tk.W+tk.E)
+
+        # Device Status Indicator
+        self.lbl_status = tk.Label(conn_pad, text="Status: Disconnected 🔴", font=("Helvetica", 10, "bold"), bg=self.colors["card"], fg=self.colors["danger"])
+        self.lbl_status.grid(row=2, column=2, columnspan=2, pady=(10, 0), sticky=tk.E, padx=5)
+
+        # ----------------- VOICE CONTROL PANEL -----------------
+        voice_card = ttk.Frame(self.root, style="Card.TFrame")
+        voice_card.pack(fill=tk.X, padx=20, pady=10)
+
+        voice_pad = ttk.Frame(voice_card, style="Card.TFrame")
+        voice_pad.pack(padx=15, pady=15, fill=tk.X)
+
+        voice_title = tk.Label(voice_pad, text="Voice Control Panel", font=("Helvetica", 12, "bold"), bg=self.colors["card"], fg=self.colors["accent"])
+        voice_title.pack(anchor=tk.W, pady=(0, 10))
+
+        # Big Microphone Button
+        self.mic_btn = tk.Button(voice_pad, text="🎤 Start Listening", font=("Helvetica", 12, "bold"), bg="#44475a", fg=self.colors["text"], height=2, relief=tk.FLAT, activebackground="#50fa7b", activeforeground=self.colors["bg"], command=self.toggle_microphone_listening)
+        self.mic_btn.pack(fill=tk.X, pady=5)
+
+        # Manual Command Input
+        manual_frame = ttk.Frame(voice_pad, style="Card.TFrame")
+        manual_frame.pack(fill=tk.X, pady=(10, 0))
+
+        manual_lbl = tk.Label(manual_frame, text="Type command:", bg=self.colors["card"], fg=self.colors["text"])
+        manual_lbl.pack(side=tk.LEFT)
+
+        self.manual_var = tk.StringVar()
+        self.manual_entry = tk.Entry(manual_frame, textvariable=self.manual_var, bg=self.colors["bg"], fg=self.colors["text"], insertbackground=self.colors["text"], relief=tk.FLAT)
+        self.manual_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=5)
+        self.manual_entry.bind("<Return>", lambda e: self.send_manual_command())
+
+        send_btn = tk.Button(manual_frame, text="Send", command=self.send_manual_command, bg=self.colors["accent"], fg=self.colors["bg"], font=("Helvetica", 8, "bold"), relief=tk.FLAT)
+        send_btn.pack(side=tk.RIGHT)
+
+        # ----------------- LOGS & TERMINAL -----------------
+        logs_title = tk.Label(self.root, text="Activity & Output Logs", font=("Helvetica", 11, "bold"), bg=self.colors["bg"], fg=self.colors["text"])
+        logs_title.pack(anchor=tk.W, padx=20, pady=(10, 2))
+
+        log_frame = ttk.Frame(self.root)
+        log_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 10))
+
+        self.log_area = scrolledtext.ScrolledText(log_frame, bg=self.colors["card"], fg=self.colors["text"], wrap=tk.WORD, font=("Consolas", 9), relief=tk.FLAT, insertbackground=self.colors["text"])
+        self.log_area.pack(fill=tk.BOTH, expand=True)
+
+        # Help Guide / Commands Cheatsheet label
+        cheatsheet_lbl = tk.Label(self.root, text="💡 Tip: Say commands like: 'open YouTube', 'scroll down', 'click Search', 'type hello', 'go back'", font=("Helvetica", 8, "italic"), bg=self.colors["bg"], fg=self.colors["muted"])
+        cheatsheet_lbl.pack(pady=(0, 15))
+
+    def log(self, message, tag="info"):
+        """Thread-safe logging helper"""
+        prefix = f"[{time.strftime('%H:%M:%S')}] "
+        self.log_area.configure(state=tk.NORMAL)
+
+        # Color markup tagging
+        color_map = {
+            "info": self.colors["text"],
+            "success": self.colors["success"],
+            "warning": self.colors["warning"],
+            "error": self.colors["danger"]
+        }
+
+        self.log_area.insert(tk.END, prefix + message + "\n")
+        self.log_area.see(tk.END)
+        self.log_area.configure(state=tk.DISABLED)
+
+    def start_connection_monitoring(self):
+        """Starts a background thread to update phone status indicator periodically"""
+        def monitor_loop():
+            while True:
+                time.sleep(4)
+                if self.adb.device_connected:
+                    connected = self.adb.check_connection()
+                    self.update_status_indicator(connected)
+
+        t = threading.Thread(target=monitor_loop, daemon=True)
+        t.start()
+
+    def update_status_indicator(self, connected):
+        if connected:
+            self.lbl_status.config(text="Status: Connected 🟢", fg=self.colors["success"])
+        else:
+            self.lbl_status.config(text="Status: Disconnected 🔴", fg=self.colors["danger"])
+
+    def connect_phone(self):
+        """Trigger connection sequentially in a thread to keep GUI responsive"""
+        ip = self.ip_var.get().strip()
+        port = self.port_var.get().strip()
+
+        if not ip or not port:
+            messagebox.showerror("Error", "Please specify both IP Address and Port.")
+            return
+
+        self.log(f"Connecting to {ip}:{port}...", "info")
+
+        def run_connect():
+            success, msg = self.adb.connect_device(ip, port)
+            if success:
+                self.log(msg, "success")
+                self.update_status_indicator(True)
+            else:
+                self.log(msg, "error")
+                self.update_status_indicator(False)
+
+        threading.Thread(target=run_connect, daemon=True).start()
+
+    def send_manual_command(self):
+        cmd = self.manual_var.get().strip()
+        if not cmd:
+            return
+        self.manual_var.set("")
+        self.log(f"Manual Input: {cmd}", "info")
+        self.execute_command_flow(cmd)
+
+    def toggle_microphone_listening(self):
+        if not sr:
+            messagebox.showerror("Error", "SpeechRecognition is not installed. Use 'Manual Input' instead, or install package requirements.")
+            return
+
+        if self.is_listening:
+            self.is_listening = False
+            self.mic_btn.config(text="🎤 Start Listening", bg="#44475a")
+            self.log("Voice listening stopped.", "info")
+        else:
+            self.is_listening = True
+            self.mic_btn.config(text="🛑 Listening... (Say Command)", bg=self.colors["danger"])
+            self.log("Voice listening active. Go ahead and speak...", "success")
+
+            # Start mic stream in a daemon background thread
+            threading.Thread(target=self.voice_listening_worker, daemon=True).start()
+
+    def voice_listening_worker(self):
+        """Continuous mic listening thread"""
+        try:
+            with sr.Microphone() as source:
+                self.recognizer.adjust_for_ambient_noise(source, duration=0.8)
+                while self.is_listening:
+                    try:
+                        self.log("Listening for voice input...", "info")
+                        audio = self.recognizer.listen(source, timeout=5, phrase_time_limit=5)
+
+                        if not self.is_listening:
+                            break
+
+                        self.log("Analyzing speech...", "info")
+                        text = self.recognizer.recognize_google(audio)
+                        self.log(f"Heard: '{text}'", "success")
+
+                        # Process command immediately
+                        self.execute_command_flow(text)
+
+                    except sr.WaitTimeoutError:
+                        continue # loop back to listen
+                    except sr.UnknownValueError:
+                        self.log("Could not understand audio. Try speaking clearly.", "warning")
+                    except sr.RequestError as e:
+                        self.log(f"Google speech error: {e}", "error")
+                        break
+                    except Exception as e:
+                        self.log(f"Mic error: {e}", "error")
+                        break
+        except Exception as ex:
+            self.log(f"Could not open microphone: {ex}. Please check your default mic is enabled.", "error")
+            self.is_listening = False
+            self.root.after(0, lambda: self.mic_btn.config(text="🎤 Start Listening", bg="#44475a"))
+
+    def execute_command_flow(self, phrase):
+        """Runs command match and triggers execution in background thread"""
+        def worker():
+            success, message = self.processor.process_command(phrase)
+            if success:
+                self.log(f"✔ Success: {message}", "success")
+            else:
+                self.log(f"❌ Failed: {message}", "error")
+
+        threading.Thread(target=worker, daemon=True).start()
+
+def main():
+    root = tk.Tk()
+    app = AndroidVoiceApp(root)
+    root.mainloop()
+
+if __name__ == "__main__":
+    main()
