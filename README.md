@@ -32,13 +32,12 @@ On your **Infinix Hot 40i** (Android 13 / XOS 13):
    - Scroll down and toggle **ON** **Wireless Debugging**. (If it asks you to confirm, tap **Allow**).
 3. **Get your IP Address and Port**:
    - Tap on the actual text **"Wireless Debugging"** to open its sub-menu.
-   - Under **IP address & Port**, you will see numbers like: `192.168.1.5:43211`.
-   - The first set of numbers is your **IP Address** (`192.168.1.5`), and the last numbers after the colon (`:`) is your **Port** (`43211`).
+   - Under **IP address & Port**, you will see numbers like: `192.168.10.6:42793`.
    - *Note: Keep your phone connected to the same Wi-Fi network as your computer.*
 4. **Android 13 Initial Pairing (First Connection Only)**:
    - In the Wireless Debugging screen, click **Pair device with pairing code**.
    - Note the **Pairing Code** and the **IP Address & Port** shown on this pop-up.
-   - On the application connection panel, check "Initial Pairing Setup" to easily authorize and pair your device with your computer permanently before clicking connect.
+   - On the application connection panel, enter these into the **Pairing Setup** section at the bottom of the window and click **Pair Device**.
 
 ---
 
