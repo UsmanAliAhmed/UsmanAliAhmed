@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Migi AI</string>
+    <string name="accessibility_desc">Migi AI Voice Control allows controlling your phone completely hands-free using voice commands (e.g. "Go Home", "Click [Button]", "Scroll Down"). It enables touch actions and screen reading.</string>
+</resources>
