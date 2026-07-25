@@ -15,6 +15,7 @@ import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.net.Uri
 import android.os.*
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -256,6 +257,7 @@ class MigiForegroundService : Service() {
     private fun processSpokenCommand(command: String) {
         val query = command.lowercase().trim()
 
+        // 1. OFFLINE SYSTEM NAVIGATION & ACTIONS
         if (query == "go home") {
             executeOnAccessibility { it.triggerHome() }
             restartContinuousListening()
@@ -266,16 +268,18 @@ class MigiForegroundService : Service() {
             restartContinuousListening()
             return
         }
+        if (query == "show recents" || query == "recent apps" || query == "recents") {
+            executeOnAccessibility { it.triggerRecents() }
+            restartContinuousListening()
+            return
+        }
         if (query == "open notifications" || query == "show notifications") {
             executeOnAccessibility { it.triggerNotifications() }
             restartContinuousListening()
             return
         }
-        if (query == "recent apps" || query == "recents") {
-            executeOnAccessibility { it.triggerRecents() }
-            restartContinuousListening()
-            return
-        }
+
+        // 2. SCROLLING & SWIPING
         if (query == "scroll down") {
             executeOnAccessibility { it.triggerScroll(true) }
             restartContinuousListening()
@@ -296,24 +300,54 @@ class MigiForegroundService : Service() {
             restartContinuousListening()
             return
         }
+
+        // 3. LAUNCH APPS (e.g. "open chrome", "open youtube", "open whatsapp", "open facebook", "open settings")
         if (query.startsWith("open ")) {
             val appName = query.substring(5).trim()
             launchAppByName(appName)
             restartContinuousListening()
             return
         }
+
+        // 4. SCREEN INTERACTION (e.g. "click search", "click chat", "click send", or clicks of any text/button)
         if (query.startsWith("click ")) {
             val clickTarget = query.substring(6).trim()
             executeOnAccessibility { it.triggerClick(clickTarget) }
             restartContinuousListening()
             return
         }
+
+        // 5. INPUTTING TEXT (e.g. "type hello world", "type good morning")
         if (query.startsWith("type ")) {
             val textToType = query.substring(5).trim()
             executeOnAccessibility { it.triggerType(textToType) }
             restartContinuousListening()
             return
         }
+
+        // 6. PRESS ENTER (Keyboard submission)
+        if (query == "press enter") {
+            executeOnAccessibility { it.triggerType("\n") }
+            restartContinuousListening()
+            return
+        }
+
+        // 7. GOOGLE SEARCH TRIGGER (e.g. "google best phone under 20k")
+        if (query.startsWith("google ")) {
+            val searchTerm = query.substring(7).trim()
+            val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(searchTerm))).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            try {
+                startActivity(webIntent)
+            } catch (e: Exception) {
+                showToastOnMainThread("Could not open browser for search.")
+            }
+            restartContinuousListening()
+            return
+        }
+
+        // 8. HARDWARE ACCESSORY CONTROLS
         if (query == "flashlight on") {
             toggleFlashlight(true)
             restartContinuousListening()
@@ -340,6 +374,7 @@ class MigiForegroundService : Service() {
             return
         }
 
+        // 9. DYNAMIC OFFLINE LEARNING MACRO LOOKUP
         val learnedCmd = learningRepository.getCommandForTrigger(query)
         if (learnedCmd != null) {
             Log.d(TAG, "Offline custom learned command matched: ${learnedCmd.triggerPhrase}")
@@ -348,6 +383,7 @@ class MigiForegroundService : Service() {
             return
         }
 
+        // 10. CLOUD AI INQUIRY FALLBACK (Fallback questions like "What is distance to Sun?")
         processOnlineAiQuery(command)
     }
 
