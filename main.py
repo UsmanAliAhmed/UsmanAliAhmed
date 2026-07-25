@@ -142,9 +142,37 @@ class AndroidVoiceApp:
         self.lbl_status = tk.Label(conn_pad, text="Status: Disconnected 🔴", font=("Helvetica", 10, "bold"), bg=self.colors["card"], fg=self.colors["danger"])
         self.lbl_status.grid(row=2, column=2, columnspan=2, pady=(10, 0), sticky=tk.E, padx=5)
 
+        # ----------------- PAIRING SETUP PANEL (Android 11+) -----------------
+        pair_card = ttk.Frame(self.root, style="Card.TFrame")
+        pair_card.pack(fill=tk.X, padx=20, pady=5)
+
+        pair_pad = ttk.Frame(pair_card, style="Card.TFrame")
+        pair_pad.pack(padx=15, pady=8, fill=tk.X)
+
+        pair_title = tk.Label(pair_pad, text="Android 11+ Pairing Setup (First Time Only)", font=("Helvetica", 10, "bold"), bg=self.colors["card"], fg=self.colors["muted"])
+        pair_title.grid(row=0, column=0, columnspan=4, sticky=tk.W, pady=(0, 5))
+
+        # Pairing Port
+        pair_port_lbl = tk.Label(pair_pad, text="Pairing Port:", bg=self.colors["card"], fg=self.colors["text"], font=("Helvetica", 9))
+        pair_port_lbl.grid(row=1, column=0, sticky=tk.W, pady=2)
+        self.pair_port_var = tk.StringVar()
+        self.pair_port_entry = tk.Entry(pair_pad, textvariable=self.pair_port_var, width=8, bg=self.colors["bg"], fg=self.colors["text"], insertbackground=self.colors["text"], relief=tk.FLAT)
+        self.pair_port_entry.grid(row=1, column=1, sticky=tk.W, padx=5, pady=2)
+
+        # Pairing Code
+        pair_code_lbl = tk.Label(pair_pad, text="Pairing Code:", bg=self.colors["card"], fg=self.colors["text"], font=("Helvetica", 9))
+        pair_code_lbl.grid(row=1, column=2, sticky=tk.W, pady=2, padx=(10, 0))
+        self.pair_code_var = tk.StringVar()
+        self.pair_code_entry = tk.Entry(pair_pad, textvariable=self.pair_code_var, width=10, bg=self.colors["bg"], fg=self.colors["text"], insertbackground=self.colors["text"], relief=tk.FLAT)
+        self.pair_code_entry.grid(row=1, column=3, sticky=tk.W, padx=5, pady=2)
+
+        # Pair Button
+        self.btn_pair = tk.Button(pair_pad, text="Pair Device", command=self.pair_phone, bg=self.colors["muted"], fg=self.colors["bg"], font=("Helvetica", 8, "bold"), relief=tk.FLAT, activebackground=self.colors["accent"])
+        self.btn_pair.grid(row=2, column=0, columnspan=4, pady=(5, 0), sticky=tk.W+tk.E)
+
         # ----------------- VOICE CONTROL PANEL -----------------
         voice_card = ttk.Frame(self.root, style="Card.TFrame")
-        voice_card.pack(fill=tk.X, padx=20, pady=10)
+        voice_card.pack(fill=tk.X, padx=20, pady=5)
 
         voice_pad = ttk.Frame(voice_card, style="Card.TFrame")
         voice_pad.pack(padx=15, pady=15, fill=tk.X)
@@ -219,6 +247,29 @@ class AndroidVoiceApp:
             self.lbl_status.config(text="Status: Connected 🟢", fg=self.colors["success"])
         else:
             self.lbl_status.config(text="Status: Disconnected 🔴", fg=self.colors["danger"])
+
+    def pair_phone(self):
+        """Trigger Android 11+ pairing sequence in background thread"""
+        ip = self.ip_var.get().strip()
+        port = self.pair_port_var.get().strip()
+        code = self.pair_code_var.get().strip()
+
+        if not ip or not port or not code:
+            messagebox.showerror("Error", "Please fill in IP Address, Pairing Port, and 6-digit Pairing Code.")
+            return
+
+        self.log(f"Pairing with {ip}:{port} using code {code}...", "info")
+
+        def run_pair():
+            success, msg = self.adb.pair_device(ip, port, code)
+            if success:
+                self.log(msg, "success")
+                messagebox.showinfo("Success", "Device paired successfully! Now you can click 'Connect Phone' above.")
+            else:
+                self.log(msg, "error")
+                messagebox.showerror("Pairing Failed", msg)
+
+        threading.Thread(target=run_pair, daemon=True).start()
 
     def connect_phone(self):
         """Trigger connection sequentially in a thread to keep GUI responsive"""

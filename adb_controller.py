@@ -37,8 +37,36 @@ class ADBController:
         except Exception as e:
             return "", str(e), False
 
+    def pair_device(self, ip, port, code):
+        """Pairs an Android 11+ device using 'adb pair' and a 6-digit pairing code"""
+        target = f"{ip}:{port}"
+        cmd = [self.adb_path, "pair", target]
+        try:
+            startupinfo = None
+            if os.name == 'nt':
+                startupinfo = subprocess.STARTUPINFO()
+                startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+
+            # Since adb pair asks for input, we pass the code via stdin
+            result = subprocess.run(
+                cmd,
+                input=f"{code}\n",
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                timeout=15,
+                startupinfo=startupinfo
+            )
+
+            if "successfully paired to" in result.stdout.lower():
+                return True, f"Successfully paired with {target}!"
+            else:
+                return False, f"Pairing failed.\nOutput: {result.stdout or result.stderr}"
+        except Exception as e:
+            return False, f"Error during pairing: {str(e)}"
+
     def connect_device(self, ip, port):
-        """Connects to the phone via Wireless Debugging (ADB connect)"""
+        """Connects to the phone via Wireless Debugging (ADB connect) with automated self-healing server resets"""
         self.ip = ip
         self.port = port
         target = f"{ip}:{port}"
@@ -46,14 +74,30 @@ class ADBController:
         # First, disconnect any existing sessions to ensure a clean slate
         self.execute_adb_command(["disconnect", target])
 
-        # Connect to target
+        # Attempt connection
         stdout, stderr, success = self.execute_adb_command(["connect", target])
+
+        # Self-healing: If connection failed or is stuck 'offline', reset ADB server and retry
+        if not success or "failed" in stdout.lower() or "unable" in stdout.lower() or not stdout.strip():
+            # Reset local ADB server to clear stuck ports
+            self.execute_adb_command(["kill-server"])
+            time.sleep(1.0)
+            self.execute_adb_command(["start-server"])
+            time.sleep(1.5)
+
+            # Retry connection
+            stdout, stderr, success = self.execute_adb_command(["connect", target])
+
         if "connected to" in stdout.lower() or "already connected" in stdout.lower():
-            self.device_connected = True
-            return True, f"Successfully connected to {target}!"
+            # Double check with devices list to ensure it's fully authorized and online
+            time.sleep(1.0)
+            if self.check_connection():
+                return True, f"Successfully connected to {target}!"
+            else:
+                return False, f"Connected to {target}, but device shows as 'unauthorized' or 'offline'.\n💡 Tip: If you have never connected before, click 'Pair Phone' first in the Pairing Setup panel below!"
         else:
-            self.device_connected = False
-            return False, f"Failed to connect to {target}. Detail: {stdout or stderr}"
+            detail = (stdout or stderr or "No response from device").strip()
+            return False, f"Failed to connect to {target}.\nDetail: {detail}\n\n💡 Troubleshooting Tips:\n1. Make sure both your Phone and PC are on the exact same Wi-Fi network.\n2. Verify that 'Wireless Debugging' is turned ON in developer options.\n3. Make sure the Port matches the number currently shown on your phone's screen."
 
     def check_connection(self):
         """Checks if the device is currently listed and authorized"""
