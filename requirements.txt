@@ -1,0 +1,11 @@
+speechrecognition
+PyAudio
+Pillow
+Flask
+requests
+pyngrok
+google-generativeai
+colorama
+pyperclip
+pyautogui
+gTTS
