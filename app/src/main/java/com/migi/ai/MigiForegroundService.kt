@@ -32,7 +32,11 @@ import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.BufferedReader
 import java.io.IOException
+import java.io.InputStreamReader
+import java.io.PrintWriter
+import java.net.Socket
 import java.util.ArrayList
 import java.util.Locale
 
@@ -58,6 +62,12 @@ class MigiForegroundService : Service() {
     private lateinit var httpClient: OkHttpClient
     private lateinit var prefs: SharedPreferences
     private lateinit var learningRepository: LearningRepository
+
+    // TCP socket fields for real-time remote PC link
+    private var pcSocket: Socket? = null
+    private var socketWriter: PrintWriter? = null
+    private var socketReader: BufferedReader? = null
+    private val socketHandler = Handler(Looper.getMainLooper())
 
     private val speechRestartHandler = Handler(Looper.getMainLooper())
     private val speechRestartRunnable = Runnable { startListening() }
@@ -99,7 +109,7 @@ class MigiForegroundService : Service() {
 
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Migi AI is Listening")
-            .setContentText("Say 'Migi' or use learning mode to add custom macro triggers.")
+            .setContentText("Say 'Migi' or control your linked PC remotely by voice.")
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentIntent(pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -118,6 +128,9 @@ class MigiForegroundService : Service() {
         }
 
         initializeSpeechRecognizer()
+
+        // Establish real-time connection to PC link relay server
+        connectToPcRelayServer()
 
         val filter = IntentFilter("com.migi.ai.START_COMMAND_LISTENING")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -256,6 +269,14 @@ class MigiForegroundService : Service() {
 
     private fun processSpokenCommand(command: String) {
         val query = command.lowercase().trim()
+
+        // --- NEW: REAL-TIME PHONE-TO-PC DUAL VOICE REMOTE LINKS ---
+        if (query.startsWith("pc ")) {
+            val pcCommand = command.trim()
+            sendPayloadToPcRelay(pcCommand)
+            restartContinuousListening()
+            return
+        }
 
         // 1. OFFLINE SYSTEM NAVIGATION & ACTIONS
         if (query == "go home") {
@@ -463,6 +484,78 @@ class MigiForegroundService : Service() {
         audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, 0, AudioManager.FLAG_SHOW_UI)
     }
 
+    // --- NEW: CONNECTION LOGIC FOR REMOTE PC LINKING ---
+    private fun connectToPcRelayServer() {
+        Thread {
+            val relayHost = prefs.getString("pc_relay_host", "3.238.163.14") ?: "3.238.163.14"
+            val relayPort = prefs.getInt("pc_relay_port", 9091)
+            val linkCode = prefs.getString("pc_link_code", "MIGI77") ?: "MIGI77"
+
+            try {
+                pcSocket = Socket(relayHost, relayPort)
+                socketWriter = PrintWriter(pcSocket!!.getOutputStream(), true)
+                socketReader = BufferedReader(InputStreamReader(pcSocket!!.getInputStream()))
+
+                // Authenticate phone client under custom link code
+                val registerPayload = JSONObject().apply {
+                    put("type", "register_phone")
+                    put("code", linkCode)
+                }
+                socketWriter?.println(registerPayload.toString())
+
+                // Listen for PC companion return execution answers real-time
+                var responseLine: String?
+                while (socketReader?.readLine().also { responseLine = it } != null) {
+                    if (responseLine != null) {
+                        handleRelayServerResponse(responseLine!!)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error connecting to Migi PC Relay: ${e.message}")
+                // Retry pairing in 15 seconds
+                socketHandler.postDelayed({ connectToPcRelayServer() }, 15000)
+            }
+        }.start()
+    }
+
+    private fun handleRelayServerResponse(response: String) {
+        try {
+            val obj = JSONObject(response)
+            if ("outcome" == obj.optString("status")) {
+                val outcomeMsg = obj.optString("message")
+                showToastOnMainThread("PC: $outcomeMsg")
+                // Speak PC results out loud via TTS (e.g. "PC files list returned: file1, file2")
+                speakResponse(outcomeMsg)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    private fun sendPayloadToPcRelay(pcCommand: String) {
+        val linkCode = prefs.getString("pc_link_code", "MIGI77") ?: "MIGI77"
+        Thread {
+            try {
+                if (socketWriter != null && pcSocket?.isConnected == true) {
+                    val payload = JSONObject().apply {
+                        put("type", "phone_command")
+                        put("code", linkCode)
+                        put("command", pcCommand)
+                    }
+                    socketWriter?.println(payload.toString())
+                    showToastOnMainThread("Sending remote request to PC...")
+                } else {
+                    showToastOnMainThread("Error: Linked PC companion is currently offline.")
+                    speakResponse("Your computer companion is currently disconnected or offline.")
+                    // Re-attempt connecting
+                    connectToPcRelayServer()
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }.start()
+    }
+
     private fun processOnlineAiQuery(spokenQuery: String) {
         val provider = prefs.getString("active_provider", "gemini") ?: "gemini"
         val apiKey = prefs.getString("${provider}_key", "") ?: ""
@@ -608,6 +701,12 @@ class MigiForegroundService : Service() {
 
         if (wakeLock?.isHeld == true) {
             wakeLock?.release()
+        }
+
+        try {
+            pcSocket?.close()
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
 
         try {

@@ -156,6 +156,10 @@ class MainActivity : ComponentActivity() {
         var geminiKey by remember { mutableStateOf(prefs.getString("gemini_key", "") ?: "") }
         var deepseekKey by remember { mutableStateOf(prefs.getString("deepseek_key", "") ?: "") }
 
+        var pcRelayHost by remember { mutableStateOf(prefs.getString("pc_relay_host", "3.238.163.14") ?: "3.238.163.14") }
+        var pcRelayPort by remember { mutableStateOf(prefs.getInt("pc_relay_port", 9091).toString()) }
+        var pcLinkCode by remember { mutableStateOf(prefs.getString("pc_link_code", "MIGI77") ?: "MIGI77") }
+
         var learnedCommands by remember { mutableStateOf(learningRepository.getAllCommands()) }
         var inputTrigger by remember { mutableStateOf("") }
         var inputAction by remember { mutableStateOf(LearnedCommand.ACTION_CLICK_TEXT) }
@@ -208,6 +212,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // System Permissions
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = colorCardBg),
@@ -258,6 +263,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Active Service Controllers
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = colorCardBg),
@@ -325,6 +331,96 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Companion PC Remote Link
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = colorCardBg),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "PC Companion Remote Link",
+                            color = colorGold,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+
+                        Text(
+                            text = "Link your PC to manage files and control it from any location, Wi-Fi, or mobile data! Enter same link code on both devices.",
+                            color = colorGreyText,
+                            fontSize = 12.sp
+                        )
+
+                        OutlinedTextField(
+                            value = pcLinkCode,
+                            onValueChange = { pcLinkCode = it },
+                            label = { Text("6-Digit Remote Link Code") },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = colorGold,
+                                focusedLabelColor = colorGold,
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                unfocusedLabelColor = colorGreyText
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        OutlinedTextField(
+                            value = pcRelayHost,
+                            onValueChange = { pcRelayHost = it },
+                            label = { Text("Relay Server Address (Public)") },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = colorGold,
+                                focusedLabelColor = colorGold,
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                unfocusedLabelColor = colorGreyText
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        OutlinedTextField(
+                            value = pcRelayPort,
+                            onValueChange = { pcRelayPort = it },
+                            label = { Text("Relay Port") },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = colorGold,
+                                focusedLabelColor = colorGold,
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                unfocusedLabelColor = colorGreyText
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Button(
+                            onClick = {
+                                val portInt = pcRelayPort.toIntOrNull() ?: 9091
+                                prefs.edit().apply {
+                                    putString("pc_link_code", pcLinkCode.trim().uppercase())
+                                    putString("pc_relay_host", pcRelayHost.trim())
+                                    putInt("pc_relay_port", portInt)
+                                    apply()
+                                }
+                                Toast.makeText(context, "PC Link Config Saved! Please restart background listening to connect.", Toast.LENGTH_LONG).show()
+                                if (isBgListeningState) {
+                                    toggleBackgroundService(false)
+                                    toggleBackgroundService(true)
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = colorGold),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Save & Link PC Companion", color = colorBlackBg, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            // Learning Console
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = colorCardBg),
@@ -477,6 +573,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Cloud AI Credentials
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = colorCardBg),
@@ -562,6 +659,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Command Cheat Sheet
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = colorCardBg),
@@ -580,12 +678,20 @@ class MainActivity : ComponentActivity() {
 
                         Text("• \"go home\" - Navigate home screen", color = Color.White, fontSize = 12.sp)
                         Text("• \"go back\" - Navigate backwards", color = Color.White, fontSize = 12.sp)
+                        Text("• \"show recents\" - Show multitasking apps", color = Color.White, fontSize = 12.sp)
                         Text("• \"open [App]\" - Launch any app on phone", color = Color.White, fontSize = 12.sp)
                         Text("• \"click [text]\" - Tap elements matching text", color = Color.White, fontSize = 12.sp)
                         Text("• \"type [content]\" - Input text into focused field", color = Color.White, fontSize = 12.sp)
+                        Text("• \"press enter\" - Hits enter key input", color = Color.White, fontSize = 12.sp)
                         Text("• \"scroll down\" / \"scroll up\" - Scroll screen", color = Color.White, fontSize = 12.sp)
                         Text("• \"flashlight on\" / \"flashlight off\" - Trigger torch", color = Color.White, fontSize = 12.sp)
-                        Text("• Speak any question (e.g. \"how far is Mars?\") to query Migi AI!", color = Color.White, fontSize = 12.sp)
+                        Text("• \"google [query]\" - Launches instant Google web search", color = Color.White, fontSize = 12.sp)
+                        Text("• \"PC open [App/Website]\" - Remote open on PC", color = Color.White, fontSize = 12.sp)
+                        Text("• \"PC type [text]\" - Remotely types keys on PC", color = Color.White, fontSize = 12.sp)
+                        Text("• \"PC click\" / \"PC press enter\" - Mouse & keys on PC", color = Color.White, fontSize = 12.sp)
+                        Text("• \"PC screenshot\" - Captures PC screen on phone", color = Color.White, fontSize = 12.sp)
+                        Text("• \"PC files [path]\" - Reads PC directories on phone", color = Color.White, fontSize = 12.sp)
+                        Text("• \"PC lock\" - Lock your remote PC instantly", color = Color.White, fontSize = 12.sp)
                     }
                 }
             }
